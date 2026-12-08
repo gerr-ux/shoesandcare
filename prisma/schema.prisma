@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int        @id @default(autoincrement())
+  name       String     @db.VarChar(100)
+  email      String     @unique @db.VarChar(100)
+  password   String     @db.VarChar(255)
+  phone      String?    @db.VarChar(20)
+  address    String?    @db.Text
+  role       String     @default("user") @db.VarChar(10) // 'admin' | 'user'
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  orders     Order[]
+  orderLogs  OrderLog[]
+
+  @@map("users")
+}
+
+model Service {
+  id            Int         @id @default(autoincrement())
+  serviceName   String      @map("service_name") @db.VarChar(100)
+  description   String      @db.Text
+  price         Decimal     @db.Decimal(10, 2)
+  estimatedDays Int         @map("estimated_days")
+  isActive      Boolean     @default(true) @map("is_active")
+
+  orderItems    OrderItem[]
+
+  @@map("services")
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  orderCode       String      @unique @map("order_code") @db.VarChar(30)
+  userId          Int         @map("user_id")
+  deliveryMethod  String      @default("drop_off") @map("delivery_method") @db.VarChar(20) // 'drop_off' | 'pick_up'
+  pickupAddress   String?     @map("pickup_address") @db.Text
+  deliveryFee     Decimal     @default(0) @map("delivery_fee") @db.Decimal(10, 2)
+  totalPrice      Decimal     @map("total_price") @db.Decimal(10, 2)
+  paymentMethod   String      @default("cash") @map("payment_method") @db.VarChar(20) // 'cash' | 'transfer'
+  paymentStatus   String      @default("unpaid") @map("payment_status") @db.VarChar(20) // 'unpaid' | 'paid'
+  orderStatus     String      @default("pending") @map("order_status") @db.VarChar(20) // 'pending' | 'accepted' | 'received' | 'in_progress' | 'ready' | 'completed' | 'rejected' | 'cancelled'
+  rejectionReason String?     @map("rejection_reason") @db.Text
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items           OrderItem[]
+  logs            OrderLog[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @map("order_id")
+  serviceId      Int      @map("service_id")
+  shoeBrand      String   @map("shoe_brand") @db.VarChar(100)
+  shoeColor      String   @map("shoe_color") @db.VarChar(50)
+  itemNotes      String?  @map("item_notes") @db.Text
+  beforeImageUrl String?  @map("before_image_url") @db.Text
+  afterImageUrl  String?  @map("after_image_url") @db.Text
+  subtotalPrice  Decimal  @map("subtotal_price") @db.Decimal(10, 2)
+
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service        Service  @relation(fields: [serviceId], references: [id])
+
+  @@map("order_items")
+}
+
+model OrderLog {
+  id         Int      @id @default(autoincrement())
+  orderId    Int      @map("order_id")
+  changedBy  Int      @map("changed_by")
+  statusFrom String?  @map("status_from") @db.VarChar(30)
+  statusTo   String   @map("status_to") @db.VarChar(30)
+  remark     String?  @db.Text
+  loggedAt   DateTime @default(now()) @map("logged_at")
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [changedBy], references: [id])
+
+  @@map("order_logs")
+}
